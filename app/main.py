@@ -1,9 +1,9 @@
 from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 
-from app.enums import ProjectStatus
+from app.enums import ProjectStatus, TaskStatus, TaskPriority
 
 app = FastAPI(
     title='DevBoard API',
@@ -56,10 +56,57 @@ def get_projects_archived():
 @app.get('/projects/{project_id}', tags=['Projects'])
 def get_project(project_id: int):
     """Return a stub project for a specific project"""
-    return {"id": project_id, "name": "FinOS", "status": "active"}
+    project = next((p for p in MOCK_PROJECTS if p["id"] == project_id), None)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project ID was not found.")
+    return project
 
 
-@app.get('/projects/{project_id}/tasks/{task_id}', tags=['Projects'])
-def get_task(project_id: int, task_id: int):
+# -------- PROJECTS  --------
+
+@app.get('/tasks', tags=['Tasks'])
+def get_task(
+        status: Optional[TaskStatus] = None,
+        priority: Optional[TaskPriority] = None,
+        skip: int = 0,
+        limit: int = 10,
+):
     """Return a stub task for a specific project"""
-    return {"project_id": project_id, "task_id": task_id, "status": "active"}
+    results = MOCK_TASKS
+
+    if status:
+        results = [t for t in MOCK_TASKS if t['status'] == status.value]
+    if priority:
+        results = [t for t in MOCK_TASKS if t['priority'] == priority.value]
+
+    return results[skip : skip + limit]
+
+
+@app.get('/projects/{project_id}/tasks', tags=['Tasks'])
+def get_tasks_for_project(
+        project_id: int,
+        status: Optional[TaskStatus] = None,
+        priority: Optional[TaskPriority] = None,
+):
+    """Return a stub tasks for a specific project"""
+    project = next((p for p in MOCK_PROJECTS if p["id"] == project_id), None)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project ID was not found.")
+    results = []
+    for task in MOCK_TASKS:
+        if task["project_id"] == project_id:
+            results.append(task)
+
+    if status:
+        results = [t for t in results if t['status'] == status.value]
+    if priority:
+        results = [t for t in results if t['priority'] == priority.value]
+    return results
+
+@app.get('/projects/{project_id}/tasks/{task_id}', tags=['Tasks'])
+def get_task_for_project(project_id: int, task_id: int):
+    """Return a stub task for a specific project"""
+    task = next((t for t in MOCK_TASKS if t['project_id'] == project_id and t['id'] == task_id), None)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task ID was not found.")
+    return task
